@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tìm Nhà Cho Nguyên Tố</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&amp;family=Sarabun:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    .title-font { font-family: 'Chakra Petch', sans-serif; }
+    
+    .element-card {
+      cursor: grab;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+    .element-card:active { cursor: grabbing; }
+    .element-card:hover { transform: scale(1.05); box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+    .element-card.dragging { opacity: 0.5; transform: scale(0.95); }
+    
+    .cell-slot {
+      transition: all 0.2s ease;
+    }
+    .cell-slot.drag-over {
+      background: rgba(34, 197, 94, 0.3) !important;
+      border-color: #22c55e !important;
+      transform: scale(1.05);
+    }
+    .cell-slot.filled {
+      pointer-events: none;
+    }
+    
+    .hydrogen-card {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      animation: pulse-glow 2s infinite;
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.5); }
+      50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); }
+    }
+    
+    @keyframes celebrate {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100%) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      animation: confetti-fall 3s ease-out forwards;
+    }
+    
+    .score-display {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .periodic-table {
+      display: grid;
+      grid-template-columns: repeat(18, minmax(45px, 1fr));
+      gap: 3px;
+    }
+    
+    @media (max-width: 1024px) {
+      .periodic-table {
+        grid-template-columns: repeat(18, minmax(35px, 1fr));
+        gap: 2px;
+      }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 overflow-auto"><!-- Login Screen -->
+  <div id="loginScreen" class="h-full flex items-center justify-center p-4">
+   <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 max-w-md w-full border border-white/20 shadow-2xl">
+    <div class="text-center mb-8">
+     <h1 class="title-font text-3xl font-bold text-white mb-2">🧪 Tìm Nhà Cho Nguyên Tố</h1>
+     <p class="text-purple-200">Kéo thả nguyên tố vào đúng vị trí trong bảng tuần hoàn</p>
+    </div>
+    <div class="space-y-4">
+     <div><label class="block text-white/80 mb-2 font-medium">Họ và tên học sinh</label> <input type="text" id="studentName" placeholder="Nhập họ tên..." class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/30 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent">
+     </div>
+     <div><label class="block text-white/80 mb-2 font-medium">Lớp</label> <input type="text" id="studentClass" placeholder="Ví dụ: 10A1..." class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/30 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent">
+     </div><button onclick="startGame()" class="w-full mt-6 py-4 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold text-lg rounded-xl transition-all transform hover:scale-105 shadow-lg"> 🚀 Bắt Đầu Chơi </button>
+    </div>
+    <p id="loginError" class="text-red-400 text-center mt-4 hidden">Vui lòng nhập đầy đủ thông tin!</p>
+   </div>
+  </div><!-- Game Screen -->
+  <div id="gameScreen" class="hidden h-full flex flex-col p-3"><!-- Header -->
+   <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <div class="flex items-center gap-4">
+     <h1 id="gameTitle" class="title-font text-xl md:text-2xl font-bold text-white">🧪 Tìm Nhà Cho Nguyên Tố</h1>
+     <div class="text-white/70 text-sm"><span id="playerInfo"></span>
+     </div>
+    </div>
+    <div class="flex items-center gap-3">
+     <div class="score-display px-4 py-2 rounded-xl text-white font-bold">
+      ⭐ Điểm: <span id="scoreDisplay">0</span>
+     </div>
+     <div class="bg-blue-600/80 px-4 py-2 rounded-xl text-white font-medium">
+      ⏱️ <span id="timerDisplay">00:00</span>
+     </div><button onclick="checkAnswers()" class="px-5 py-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold rounded-xl transition-all transform hover:scale-105 shadow-lg"> ✅ Kiểm Tra </button>
+    </div>
+   </div><!-- Periodic Table -->
+   <div class="flex-1 overflow-auto">
+    <div class="bg-black/30 backdrop-blur rounded-2xl p-3 mb-3">
+     <div class="periodic-table" id="periodicTable"></div>
+    </div><!-- Element Cards Pool -->
+    <div class="bg-black/30 backdrop-blur rounded-2xl p-4">
+     <h3 class="text-white font-bold mb-3 flex items-center gap-2">📦 Các nguyên tố cần sắp xếp <span id="remainingCount" class="bg-purple-600 px-2 py-1 rounded-lg text-sm">19</span></h3>
+     <div id="elementPool" class="flex flex-wrap gap-2 min-h-[80px]"></div>
+    </div>
+   </div>
+  </div><!-- Result Screen -->
+  <div id="resultScreen" class="hidden h-full flex items-center justify-center p-4">
+   <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 max-w-lg w-full border border-white/20 shadow-2xl text-center">
+    <div id="resultIcon" class="text-6xl mb-4">
+     🏆
+    </div>
+    <h2 id="resultTitle" class="title-font text-3xl font-bold text-white mb-4">Kết Quả</h2>
+    <div class="space-y-3 mb-6">
+     <div class="bg-white/10 rounded-xl p-4">
+      <p class="text-white/70">Học sinh</p>
+      <p id="resultName" class="text-white text-xl font-bold"></p>
+     </div>
+     <div class="bg-white/10 rounded-xl p-4">
+      <p class="text-white/70">Lớp</p>
+      <p id="resultClass" class="text-white text-xl font-bold"></p>
+     </div>
+     <div class="grid grid-cols-2 gap-3">
+      <div class="bg-gradient-to-br from-yellow-500/30 to-orange-500/30 rounded-xl p-4">
+       <p class="text-white/70">Điểm số</p>
+       <p id="resultScore" class="text-yellow-400 text-3xl font-bold"></p>
+      </div>
+      <div class="bg-gradient-to-br from-blue-500/30 to-cyan-500/30 rounded-xl p-4">
+       <p class="text-white/70">Thời gian</p>
+       <p id="resultTime" class="text-cyan-400 text-3xl font-bold"></p>
+      </div>
+     </div>
+     <div class="grid grid-cols-2 gap-3">
+      <div class="bg-green-500/20 rounded-xl p-4">
+       <p class="text-white/70">Đúng</p>
+       <p id="resultCorrect" class="text-green-400 text-2xl font-bold"></p>
+      </div>
+      <div class="bg-red-500/20 rounded-xl p-4">
+       <p class="text-white/70">Sai</p>
+       <p id="resultWrong" class="text-red-400 text-2xl font-bold"></p>
+      </div>
+     </div>
+    </div><button onclick="restartGame()" class="w-full py-4 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white font-bold text-lg rounded-xl transition-all transform hover:scale-105 shadow-lg"> 🔄 Chơi Lại </button>
+   </div>
+  </div>
+  <script>
+    // Element Data (Z=1 to Z=20)
+    const elements = [
+      { z: 1, symbol: 'H', name: 'Hydrogen', config: '1s¹', period: 1, group: 1, color: 'from-blue-500 to-blue-700' },
+      { z: 2, symbol: 'He', name: 'Helium', config: '1s²', period: 1, group: 18, color: 'from-purple-500 to-purple-700' },
+      { z: 3, symbol: 'Li', name: 'Lithium', config: '[He]2s¹', period: 2, group: 1, color: 'from-red-500 to-red-700' },
+      { z: 4, symbol: 'Be', name: 'Beryllium', config: '[He]2s²', period: 2, group: 2, color: 'from-orange-500 to-orange-700' },
+      { z: 5, symbol: 'B', name: 'Boron', config: '[He]2s²2p¹', period: 2, group: 13, color: 'from-pink-500 to-pink-700' },
+      { z: 6, symbol: 'C', name: 'Carbon', config: '[He]2s²2p²', period: 2, group: 14, color: 'from-gray-600 to-gray-800' },
+      { z: 7, symbol: 'N', name: 'Nitrogen', config: '[He]2s²2p³', period: 2, group: 15, color: 'from-blue-400 to-blue-600' },
+      { z: 8, symbol: 'O', name: 'Oxygen', config: '[He]2s²2p⁴', period: 2, group: 16, color: 'from-red-400 to-red-600' },
+      { z: 9, symbol: 'F', name: 'Fluorine', config: '[He]2s²2p⁵', period: 2, group: 17, color: 'from-green-400 to-green-600' },
+      { z: 10, symbol: 'Ne', name: 'Neon', config: '[He]2s²2p⁶', period: 2, group: 18, color: 'from-purple-400 to-purple-600' },
+      { z: 11, symbol: 'Na', name: 'Sodium', config: '[Ne]3s¹', period: 3, group: 1, color: 'from-red-500 to-red-700' },
+      { z: 12, symbol: 'Mg', name: 'Magnesium', config: '[Ne]3s²', period: 3, group: 2, color: 'from-orange-500 to-orange-700' },
+      { z: 13, symbol: 'Al', name: 'Aluminium', config: '[Ne]3s²3p¹', period: 3, group: 13, color: 'from-pink-500 to-pink-700' },
+      { z: 14, symbol: 'Si', name: 'Silicon', config: '[Ne]3s²3p²', period: 3, group: 14, color: 'from-indigo-500 to-indigo-700' },
+      { z: 15, symbol: 'P', name: 'Phosphorus', config: '[Ne]3s²3p³', period: 3, group: 15, color: 'from-orange-400 to-orange-600' },
+      { z: 16, symbol: 'S', name: 'Sulfur', config: '[Ne]3s²3p⁴', period: 3, group: 16, color: 'from-yellow-500 to-yellow-700' },
+      { z: 17, symbol: 'Cl', name: 'Chlorine', config: '[Ne]3s²3p⁵', period: 3, group: 17, color: 'from-green-500 to-green-700' },
+      { z: 18, symbol: 'Ar', name: 'Argon', config: '[Ne]3s²3p⁶', period: 3, group: 18, color: 'from-purple-500 to-purple-700' },
+      { z: 19, symbol: 'K', name: 'Potassium', config: '[Ar]4s¹', period: 4, group: 1, color: 'from-red-600 to-red-800' },
+      { z: 20, symbol: 'Ca', name: 'Calcium', config: '[Ar]4s²', period: 4, group: 2, color: 'from-orange-600 to-orange-800' }
+    ];
+
+    // Game State
+    let score = 0;
+    let timer = 0;
+    let timerInterval = null;
+    let playerName = '';
+    let playerClass = '';
+    let placedElements = {};
+    let draggedElement = null;
+
+    // Audio context for sound effects
+    let audioCtx = null;
+
+    function playTingTing() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Play two "ting" sounds
+        [0, 200].forEach(delay => {
+          setTimeout(() => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = 1200;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.3);
+          }, delay);
+        });
+      } catch(e) {
+        console.log('Audio not supported');
+      }
+    }
+
+    function playErrorSound() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 200;
+        osc.type = 'sawtooth';
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.5);
+      } catch(e) {
+        console.log('Audio not supported');
+      }
+    }
+
+    function startGame() {
+      playerName = document.getElementById('studentName').value.trim();
+      playerClass = document.getElementById('studentClass').value.trim();
+      
+      if (!playerName || !playerClass) {
+        document.getElementById('loginError').classList.remove('hidden');
+        return;
+      }
+      
+      document.getElementById('loginError').classList.add('hidden');
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      
+      document.getElementById('playerInfo').textContent = `${playerName} - Lớp ${playerClass}`;
+      
+      initGame();
+    }
+
+    function initGame() {
+      score = 0;
+      timer = 0;
+      placedElements = {};
+      
+      updateScore();
+      startTimer();
+      renderPeriodicTable();
+      renderElementPool();
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timer++;
+        const mins = Math.floor(timer / 60).toString().padStart(2, '0');
+        const secs = (timer % 60).toString().padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function updateScore() {
+      document.getElementById('scoreDisplay').textContent = score;
+    }
+
+    function renderPeriodicTable() {
+      const table = document.getElementById('periodicTable');
+      table.innerHTML = '';
+      
+      // Create 4 rows x 18 columns grid
+      for (let row = 1; row <= 4; row++) {
+        for (let col = 1; col <= 18; col++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell-slot min-h-[60px] md:min-h-[70px] rounded-lg border-2 border-dashed border-white/20 flex items-center justify-center transition-all';
+          cell.dataset.period = row;
+          cell.dataset.group = col;
+          
+          // Find if this is a valid position for elements 1-20
+          const element = elements.find(e => e.period === row && e.group === col);
+          
+          if (element) {
+            if (element.z === 1) {
+              // Hydrogen is fixed
+              cell.innerHTML = createElementCardHTML(element, true);
+              cell.classList.add('filled');
+              cell.classList.remove('border-dashed');
+              cell.classList.add('border-solid', 'border-blue-400/50');
+            } else {
+              // Empty slot for other elements
+              cell.classList.add('bg-white/5', 'hover:bg-white/10');
+              cell.innerHTML = `<span class="text-white/30 text-xs">P${row}G${col}</span>`;
+              
+              // Add drop zone functionality
+              cell.addEventListener('dragover', handleDragOver);
+              cell.addEventListener('dragleave', handleDragLeave);
+              cell.addEventListener('drop', handleDrop);
+            }
+          } else {
+            // Empty/unused cell
+            cell.classList.add('bg-transparent', 'border-transparent');
+          }
+          
+          table.appendChild(cell);
+        }
+      }
+    }
+
+    function createElementCardHTML(element, isFixed = false) {
+      const fixedClass = isFixed ? 'hydrogen-card' : `bg-gradient-to-br ${element.color}`;
+      return `
+        <div class="element-card ${fixedClass} rounded-lg p-1 md:p-2 text-white text-center w-full h-full flex flex-col justify-center ${isFixed ? '' : 'shadow-lg'}" 
+             data-z="${element.z}" ${isFixed ? '' : 'draggable="true"'}>
+          <div class="text-[10px] md:text-xs opacity-80">Z=${element.z}</div>
+          <div class="text-lg md:text-xl font-bold leading-tight">${element.symbol}</div>
+          <div class="text-[8px] md:text-[10px] leading-tight truncate">${element.name}</div>
+          <div class="text-[7px] md:text-[9px] opacity-70 leading-tight">${element.config}</div>
+        </div>
+      `;
+    }
+
+    function renderElementPool() {
+      const pool = document.getElementById('elementPool');
+      pool.innerHTML = '';
+      
+      // Shuffle elements (except Hydrogen)
+      const shuffled = [...elements.filter(e => e.z !== 1)].sort(() => Math.random() - 0.5);
+      
+      shuffled.forEach(element => {
+        const card = document.createElement('div');
+        card.className = 'w-16 md:w-20 h-20 md:h-24';
+        card.innerHTML = createElementCardHTML(element);
+        
+        const innerCard = card.querySelector('.element-card');
+        innerCard.addEventListener('dragstart', handleDragStart);
+        innerCard.addEventListener('dragend', handleDragEnd);
+        
+        // Touch support
+        innerCard.addEventListener('touchstart', handleTouchStart, { passive: false });
+        innerCard.addEventListener('touchmove', handleTouchMove, { passive: false });
+        innerCard.addEventListener('touchend', handleTouchEnd);
+        
+        pool.appendChild(card);
+      });
+      
+      updateRemainingCount();
+    }
+
+    function updateRemainingCount() {
+      const remaining = document.getElementById('elementPool').querySelectorAll('.element-card').length;
+      document.getElementById('remainingCount').textContent = remaining;
+    }
+
+    // Drag and Drop Handlers
+    function handleDragStart(e) {
+      draggedElement = e.target;
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', e.target.dataset.z);
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging');
+      draggedElement = null;
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      
+      if (!draggedElement) return;
+      
+      const z = parseInt(draggedElement.dataset.z);
+      const period = parseInt(e.currentTarget.dataset.period);
+      const group = parseInt(e.currentTarget.dataset.group);
+      
+      placeElement(z, period, group, e.currentTarget);
+    }
+
+    // Touch handlers for mobile
+    let touchStartX, touchStartY, touchElement, touchClone;
+
+    function handleTouchStart(e) {
+      e.preventDefault();
+      touchElement = e.target.closest('.element-card');
+      if (!touchElement) return;
+      
+      const touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      
+      touchClone = touchElement.cloneNode(true);
+      touchClone.style.position = 'fixed';
+      touchClone.style.zIndex = '1000';
+      touchClone.style.pointerEvents = 'none';
+      touchClone.style.opacity = '0.8';
+      touchClone.style.width = touchElement.offsetWidth + 'px';
+      touchClone.style.height = touchElement.offsetHeight + 'px';
+      document.body.appendChild(touchClone);
+      
+      touchElement.classList.add('dragging');
+    }
+
+    function handleTouchMove(e) {
+      if (!touchClone) return;
+      e.preventDefault();
+      
+      const touch = e.touches[0];
+      touchClone.style.left = (touch.clientX - touchClone.offsetWidth / 2) + 'px';
+      touchClone.style.top = (touch.clientY - touchClone.offsetHeight / 2) + 'px';
+      
+      // Highlight drop target
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      document.querySelectorAll('.cell-slot').forEach(cell => cell.classList.remove('drag-over'));
+      if (target && target.classList.contains('cell-slot') && !target.classList.contains('filled')) {
+        target.classList.add('drag-over');
+      }
+    }
+
+    function handleTouchEnd(e) {
+      if (!touchClone || !touchElement) return;
+      
+      const touch = e.changedTouches[0];
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      
+      if (target && target.classList.contains('cell-slot') && !target.classList.contains('filled')) {
+        const z = parseInt(touchElement.dataset.z);
+        const period = parseInt(target.dataset.period);
+        const group = parseInt(target.dataset.group);
+        placeElement(z, period, group, target);
+      }
+      
+      touchClone.remove();
+      touchClone = null;
+      touchElement.classList.remove('dragging');
+      touchElement = null;
+      document.querySelectorAll('.cell-slot').forEach(cell => cell.classList.remove('drag-over'));
+    }
+
+    function placeElement(z, period, group, targetCell) {
+      const element = elements.find(e => e.z === z);
+      if (!element) return;
+      
+      // Remove from pool
+      const poolCard = document.querySelector(`#elementPool .element-card[data-z="${z}"]`);
+      if (poolCard) {
+        poolCard.parentElement.remove();
+      }
+      
+      // Place in cell
+      targetCell.innerHTML = createElementCardHTML(element);
+      targetCell.classList.add('filled');
+      targetCell.classList.remove('border-dashed', 'bg-white/5');
+      targetCell.classList.add('border-solid', 'border-white/30');
+      
+      // Store placement
+      placedElements[z] = { period, group };
+      
+      // Make placed card draggable back to pool
+      const placedCard = targetCell.querySelector('.element-card');
+      placedCard.addEventListener('dblclick', () => returnToPool(z, targetCell));
+      
+      updateRemainingCount();
+    }
+
+    function returnToPool(z, cell) {
+      const element = elements.find(e => e.z === z);
+      if (!element) return;
+      
+      // Return to pool
+      const pool = document.getElementById('elementPool');
+      const card = document.createElement('div');
+      card.className = 'w-16 md:w-20 h-20 md:h-24';
+      card.innerHTML = createElementCardHTML(element);
+      
+      const innerCard = card.querySelector('.element-card');
+      innerCard.addEventListener('dragstart', handleDragStart);
+      innerCard.addEventListener('dragend', handleDragEnd);
+      innerCard.addEventListener('touchstart', handleTouchStart, { passive: false });
+      innerCard.addEventListener('touchmove', handleTouchMove, { passive: false });
+      innerCard.addEventListener('touchend', handleTouchEnd);
+      
+      pool.appendChild(card);
+      
+      // Reset cell
+      cell.innerHTML = `<span class="text-white/30 text-xs">P${cell.dataset.period}G${cell.dataset.group}</span>`;
+      cell.classList.remove('filled', 'border-solid', 'border-white/30');
+      cell.classList.add('border-dashed', 'bg-white/5');
+      
+      delete placedElements[z];
+      updateRemainingCount();
+    }
+
+    function checkAnswers() {
+      let correct = 0;
+      let wrong = 0;
+      
+      // Check all placed elements
+      Object.entries(placedElements).forEach(([z, pos]) => {
+        const element = elements.find(e => e.z === parseInt(z));
+        if (element && element.period === pos.period && element.group === pos.group) {
+          correct++;
+        } else {
+          wrong++;
+        }
+      });
+      
+      // Add unplaced elements as wrong
+      const unplaced = 19 - Object.keys(placedElements).length; // 19 elements to place (excluding H)
+      wrong += unplaced;
+      
+      // Calculate score
+      score = correct - wrong;
+      if (score < 0) score = 0;
+      
+      updateScore();
+      
+      // Stop timer
+      clearInterval(timerInterval);
+      
+      // Show result
+      if (correct === 19 && wrong === 0) {
+        playTingTing();
+        createConfetti();
+      } else {
+        playErrorSound();
+      }
+      
+      showResult(correct, wrong);
+    }
+
+    function createConfetti() {
+      const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+      for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.animationDelay = Math.random() * 2 + 's';
+        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        document.body.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 5000);
+      }
+    }
+
+    function showResult(correct, wrong) {
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('resultScreen').classList.remove('hidden');
+      
+      const isPerfect = correct === 19 && wrong === 0;
+      
+      document.getElementById('resultIcon').textContent = isPerfect ? '🏆' : (correct > wrong ? '👍' : '💪');
+      document.getElementById('resultTitle').textContent = isPerfect ? 'Xuất Sắc!' : (correct > wrong ? 'Tốt Lắm!' : 'Cố Gắng Thêm!');
+      document.getElementById('resultName').textContent = playerName;
+      document.getElementById('resultClass').textContent = playerClass;
+      document.getElementById('resultScore').textContent = score + '/19';
+      
+      const mins = Math.floor(timer / 60).toString().padStart(2, '0');
+      const secs = (timer % 60).toString().padStart(2, '0');
+      document.getElementById('resultTime').textContent = `${mins}:${secs}`;
+      
+      document.getElementById('resultCorrect').textContent = correct;
+      document.getElementById('resultWrong').textContent = wrong;
+    }
+
+    function restartGame() {
+      document.getElementById('resultScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      
+      document.getElementById('studentName').value = '';
+      document.getElementById('studentClass').value = '';
+    }
+
+    // SDK Integration
+    const defaultConfig = {
+      game_title: '🧪 Tìm Nhà Cho Nguyên Tố'
+    };
+
+    async function onConfigChange(config) {
+      const title = config.game_title || defaultConfig.game_title;
+      const titleEl = document.getElementById('gameTitle');
+      if (titleEl) titleEl.textContent = title;
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title]
+        ])
+      });
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d157b98b08efdc8',t:'MTc3MTY2ODkyOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
